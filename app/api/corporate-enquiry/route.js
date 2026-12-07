@@ -37,6 +37,16 @@ const LOCATIONS = {
             hours: '9 AM to 9 PM, all days',
         },
     },
+    surat: {
+        name: 'Surat',
+        salesEmail: 'salesteam@aquamagicaa.com',
+        contact: {
+            phone: '022-69660016',
+            phoneHref: 'tel:02269660016',
+            email: '',
+            hours: '9 AM to 9 PM, all days',
+        },
+    }
 };
 const DEFAULT_LOCATION = 'indore';
 
@@ -407,11 +417,74 @@ export async function POST(req) {
     }
 
     const { loc, locationKey, data } = normalise(body);
-
     if (!data.name) return Response.json({ error: 'Please enter your name.' }, { status: 400 });
     if (!data.email) return Response.json({ error: 'Please enter a valid email address.' }, { status: 400 });
     if (!data.phone || data.phone.replace(/\D/g, '').length < 8) {
         return Response.json({ error: 'Please enter a valid phone number.' }, { status: 400 });
+    }
+    // call the external api to pass the data to crm
+    const getToken = async () => {
+        const response = await fetch('https://circlecrmbackend.imagicaaworld.com/api/v1/auth/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                email: '3m@gmail.com',
+                password: '123456',
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to get token: ${response.status} ${response.statusText}`);
+        }
+        const data = await response.json();
+        return data.data?.token;
+    }
+
+    let crmSyncSuccess = {status : false};
+    try {
+        let locationId = 7;
+        if (data.locationName == 'Surat') {
+            locationId = 7;
+        } else {
+            locationId = 8;
+        }
+        let firstName = data.name.split(' ')[0];
+        let lastName = data.name.split(' ').slice(1).join(' ');
+        const formData = {
+            locationId: locationId,
+            firstName: firstName,
+            lastName: lastName,
+            mobile: data.phone,
+            email: data.email,
+            leadType: "corporate_enquiry",
+            destination: "Water Park",
+            eventDate: data.rawDate,
+            eventTimeSlot: "",
+            guests: data.headcount,
+            kids: "",
+            requirements: "",
+            remarks: data.message,
+            companyName: data.company,
+            companyGstin: ""
+        }
+
+        const response = await fetch('https://circlecrmbackend.imagicaaworld.com/api/v1/enquiries', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${await getToken()}`
+            },
+            body: JSON.stringify(formData)
+        });
+        if (response.ok) {
+            crmSyncSuccess = {status : true, data : await response.json()};
+        }else {
+            crmSyncSuccess = {status : false, data : await response.json()};
+        }
+    } catch (error) {
+        console.error('Error sending data to CRM:', error);
     }
 
     if (!SMTP.host || !SMTP.user || !SMTP.pass) {
@@ -456,6 +529,6 @@ export async function POST(req) {
     } catch (err) {
         console.error('[corporate-enquiry] Customer auto-reply failed:', err);
     }
-
-    return Response.json({ ok: true });
+    
+    return Response.json({ ok: true, crmSyncSuccess });
 }
