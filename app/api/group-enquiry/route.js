@@ -41,16 +41,16 @@ function buildCorporatePricingRows(p) {
     if (!p) {
         return `
         <tr><td style="padding:6px 12px;">Ticket Rates:</td><td style="padding:6px 12px;">Adults @ Rs. _____ less Rs. _____ discount = Rs. _____ + 18% taxes per person</td></tr>
-        <tr><td style="padding:6px 12px;">Ticket Rates:</td><td style="padding:6px 12px;">Kids (Between 3.3 feet to 4 feet) @ Rs. _____ less Rs. _____ discount = Rs. _____ + 18% taxes per person</td></tr>
-        <tr><td style="padding:6px 12px;" colspan="2"><em>Kids (below 3.3 feet height) are permitted at no extra charges accompanying their parents</em></td></tr>`;
+        <tr><td style="padding:6px 12px;">Ticket Rates:</td><td style="padding:6px 12px;">Kids (Between 3 feet to 4.6 feet) @ Rs. _____ less Rs. _____ discount = Rs. _____ + 18% taxes per person</td></tr>
+        <tr><td style="padding:6px 12px;" colspan="2"><em>Kids (below 3 feet height) are permitted at no extra charges accompanying their parents</em></td></tr>`;
     }
     let rows = '';
     if (p.comboAdult?.rate) rows += `<tr><td style="padding:6px 12px;font-weight:bold;">Combo Adult:</td><td style="padding:6px 12px;">@ Rs.${fmt(p.comboAdult.rate)} less Rs.${fmt(p.comboAdult.discount)} discount = <strong>Rs.${fmt(p.comboAdult.total)}</strong> + 18% taxes per person</td></tr>`;
-    if (p.comboKids?.rate) rows += `<tr><td style="padding:6px 12px;font-weight:bold;">Combo Kids:</td><td style="padding:6px 12px;">(Between 3.3 feet to 4 feet) @ Rs.${fmt(p.comboKids.rate)} less Rs.${fmt(p.comboKids.discount)} discount = <strong>Rs.${fmt(p.comboKids.total)}</strong> + 18% taxes per person</td></tr>`;
+    if (p.comboKids?.rate) rows += `<tr><td style="padding:6px 12px;font-weight:bold;">Combo Kids:</td><td style="padding:6px 12px;">(Between 3 feet to 4 feet) @ Rs.${fmt(p.comboKids.rate)} less Rs.${fmt(p.comboKids.discount)} discount = <strong>Rs.${fmt(p.comboKids.total)}</strong> + 18% taxes per person</td></tr>`;
     if (p.soloAdult?.rate) rows += `<tr><td style="padding:6px 12px;font-weight:bold;">Solo Adult:</td><td style="padding:6px 12px;">@ Rs.${fmt(p.soloAdult.rate)} less Rs.${fmt(p.soloAdult.discount)} discount = <strong>Rs.${fmt(p.soloAdult.total)}</strong> + 18% taxes per person</td></tr>`;
-    if (p.soloKids?.rate) rows += `<tr><td style="padding:6px 12px;font-weight:bold;">Solo Kids:</td><td style="padding:6px 12px;">(Between 3.3 feet to 4 feet) @ Rs.${fmt(p.soloKids.rate)} less Rs.${fmt(p.soloKids.discount)} discount = <strong>Rs.${fmt(p.soloKids.total)}</strong> + 18% taxes per person</td></tr>`;
+    if (p.soloKids?.rate) rows += `<tr><td style="padding:6px 12px;font-weight:bold;">Solo Kids:</td><td style="padding:6px 12px;">(Between 3 feet to 4.6 feet) @ Rs.${fmt(p.soloKids.rate)} less Rs.${fmt(p.soloKids.discount)} discount = <strong>Rs.${fmt(p.soloKids.total)}</strong> + 18% taxes per person</td></tr>`;
     if (!rows) rows = `<tr><td style="padding:6px 12px;" colspan="2"><em>Pricing to be confirmed by sales team</em></td></tr>`;
-    rows += `<tr><td style="padding:6px 12px;" colspan="2"><em>Kids (below 3.3 feet height) are permitted at no extra charges accompanying their parents</em></td></tr>`;
+    rows += `<tr><td style="padding:6px 12px;" colspan="2"><em>Kids (below 3 feet height) are permitted at no extra charges accompanying their parents</em></td></tr>`;
     return rows;
 }
 
