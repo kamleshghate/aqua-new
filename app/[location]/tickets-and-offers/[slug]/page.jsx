@@ -68,17 +68,18 @@ export default async function OfferDetailPage({ params }) {
           <div className="absolute inset-0 z-0" style={{ background: 'linear-gradient(135deg, #FF7A9C, #FFD84D)' }} />
         )}
 
-        <div className="container-x relative z-[3] w-full">
+
+        <div className="container-x relative z-[3] w-full mx-auto px-6 md:px-12 pb-16 md:pb-24">
           <nav className="breadcrumb" aria-label="Breadcrumb">
-            <Link href={base}>Home</Link>
+            {/* <Link href={base}>Home</Link>
             <span className="sep">›</span>
-            <Link href={`${base}/tickets`}>Tickets &amp; Offers</Link>
-            {(detail.name || detail.nameEm) && (
+            <Link href={`${base}/tickets`}>Tickets &amp; Offers</Link> */}
+            {/* {(detail.name || detail.nameEm) && (
               <>
                 <span className="sep">›</span>
                 <span className="text-white">{detail.name} {detail.nameEm}</span>
               </>
-            )}
+            )} */}
           </nav>
 
           {detail.badge && <span className="offer-badge-hero">{detail.badge}</span>}
