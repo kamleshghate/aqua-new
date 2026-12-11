@@ -1,63 +1,71 @@
 import Link from 'next/link';
-import { Reveal } from '@/components/Reveal';
-import { OFFERS } from '@/lib/data/tickets';
 import Image from 'next/image';
+import { Reveal } from '@/components/Reveal';
+import { OFFER_CARDS, OFFERS_SECTION } from '@/lib/data/ticketsPage';
 
-export function OffersGrid({ locationSlug, data }) {
-  const offers = data?.length && data;
+export function OffersGrid({ locationSlug, data, section }) {
+  const offers = data?.length ? data : OFFER_CARDS;
+  const s = { ...OFFERS_SECTION, ...(section || {}) };
 
   return (
-    <section className="section-shell" id="offers" style={{ paddingTop: 20, paddingBottom: 80 }}>
+    <section id="offers" className="bg-brand-50 py-8 md:py-10 scroll-mt-28">
       <div className="container-x">
-        <Reveal className="section-head">
-          <div>
-            <span className="eyebrow mb-3 block">Limited-time deals</span>
-            <h2 className="h1">Exclusive <em>offers.</em></h2>
-          </div>
-          <span className="body-lg max-w-[360px] max-[720px]:hidden">
-            The best time to book is right now.
-          </span>
+        <Reveal className="mb-5">
+          {s.eyebrow && (
+            <span className="block text-[12px] font-semibold uppercase tracking-wide text-brand-700 mb-2">
+              {s.eyebrow}
+            </span>
+          )}
+          <h2 className="text-[26px] md:text-[30px] font-bold tracking-tight text-ink leading-tight">{s.heading}</h2>
+          {s.subtitle && <p className="text-[15px] text-ink-2 mt-0.5 mb-0">{s.subtitle}</p>}
         </Reveal>
 
-        <Reveal className="grid grid-cols-4 gap-4 max-[1180px]:grid-cols-2 max-[720px]:grid-cols-1">
-          {offers.map((offer) => (
-            <article key={offer.slug} className="offer-card">
-              <div className="offer-media">
-                {offer.image ? (
-                  <div className="art relative overflow-hidden">
-                    <Image height={200} width={400} className="absolute inset-0 h-full w-full object-cover" src={offer.image} alt={offer.name} />
+        <Reveal className="grid grid-cols-3 gap-4 max-[1024px]:grid-cols-2 max-[640px]:grid-cols-1">
+          {offers.map((o) => {
+            const detailsHref = o.detailsUrl || `/${locationSlug}/${o.detailsPath || `tickets-and-offers/${o.slug}`}`;
+            return (
+              <article
+                key={o.slug}
+                className="flex flex-col rounded-rs bg-white p-2 shadow-s1 transition-shadow duration-300 hover:shadow-s2"
+              >
+                <Link
+                  href={detailsHref}
+                  className="relative block aspect-[5/2] overflow-hidden rounded-[8px] bg-gradient-to-br from-brand-600 to-brand-300"
+                >
+                  {o.image && (
+                    <Image
+                      src={o.image}
+                      alt={o.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px"
+                      className="object-cover transition-transform duration-500 ease-smooth hover:scale-105"
+                    />
+                  )}
+                </Link>
+
+                <div className="flex flex-1 flex-col px-3 pt-4 pb-2">
+                  <h3 className="text-[16px] font-semibold text-ink leading-snug m-0">{o.name}</h3>
+                  <div className="text-[24px] font-bold text-brand-700 leading-tight mt-0.5">{o.highlight}</div>
+                  <p className="text-[13px] text-ink-2 mt-1 mb-4">{o.subtitle}</p>
+
+                  <div className="mt-auto flex items-center justify-between gap-3">
+                    <Link
+                      href={detailsHref}
+                      className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand-700 hover:text-brand-900"
+                    >
+                      View details <span aria-hidden="true">→</span>
+                    </Link>
+                    <Link
+                      href={o.bookUrl || '#'}
+                      className="inline-flex items-center rounded-full bg-sun px-7 py-1.5 text-[15px] font-semibold text-ink transition-shadow hover:shadow-cta"
+                    >
+                      Book Now
+                    </Link>
                   </div>
-                ) : (
-                  <div className={`art ${offer.art || 'bg-gradient-to-br from-brand-700 to-brand-400'}`} data-emoji={offer.emoji} />
-                )}
-                {/* <span className="offer-tag">{offer.tag}</span> */}
-                {/* {offer.badge && <span className="offer-badge badge-hot">{offer.badge}</span>} */}
-                {/* <div className="offer-discount"> */}
-                {/* <div className="big">{offer.discount}</div> */}
-                {/* <div className="small">{offer.discountSub}</div> */}
-                {/* </div> */}
-              </div>
-              <div className="offer-body">
-                <h3>
-                  {offer.name}{offer.nameEm ? <> <em>{offer.nameEm}</em></> : null}{offer.nameSuffix ? ` ${offer.nameSuffix}` : null}
-                </h3>
-                <span className="offer-validity">{offer.validity}</span>
-                <ul>
-                  {offer.features.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-                <div className="offer-cta">
-                  <Link href={offer.viewCtaUrl || `/${locationSlug}/tickets-and-offers/${offer.slug}`} className="btn btn-outline">
-                    {offer.viewCtaLabel || "View offer"}
-                  </Link>
-                  <Link href={offer.bookCtaUrl || `/${locationSlug}/tickets-and-offers/${offer.slug}`} className="btn btn-primary">
-                    {offer.bookCtaLabel || "Book now →"}
-                  </Link>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </Reveal>
       </div>
     </section>

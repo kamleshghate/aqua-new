@@ -1,24 +1,16 @@
 import { notFound } from 'next/navigation';
 import { getLocation } from '@/lib/locations';
-import { getPage } from '@/lib/strapi/getPage';
-import { getAllTickets, getAllOffers } from '@/lib/strapi/getTickets';
-import { extractTickets, extractOffers, extractPageHero, extractHelpStrip } from '@/lib/extractors/ticketExtractor';
 import { getAllStrapiLocations } from '@/lib/strapi/getLocations';
+import { getNavItems } from '@/lib/strapi/getNav';
 import { Navbar } from '@/components/Navbar';
 import { PageHero } from '@/components/PageHero';
 import { Footer } from '@/components/Footer';
 import { MobBook } from '@/components/MobBook';
 import { TicketsGrid } from '@/components/tickets/TicketsGrid';
 import { OffersGrid } from '@/components/tickets/OffersGrid';
-import { HelpStrip } from '@/components/tickets/HelpStrip';
-import { getNavItems } from '@/lib/strapi/getNav';
+import { BottomStrip } from '@/components/tickets/BottomStrip';
+import { TICKETS_HERO } from '@/lib/data/ticketsPage';
 
-// Helpers
-const hasItems = (arr) => Array.isArray(arr) && arr.length > 0;
-const hasContent = (obj) =>
-  obj && typeof obj === 'object' && Object.values(obj).some((v) =>
-    Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== ''
-  );
 const safe = (promise, fallback = null) => promise.catch(() => fallback);
 
 export function generateMetadata({ params }) {
@@ -33,62 +25,34 @@ export default async function TicketsPage({ params }) {
   const location = getLocation(params.location);
   if (!location) notFound();
 
-  // Fetch in parallel; a failed request is treated as "no data"
-  const [strapiLocations, ticketsPage, strapiTickets, strapiOffers, navItems] = await Promise.all([
+  // Ticket, offer and help content is static for now (lib/data/ticketsPage.js).
+  // Only the shared navbar/footer data comes from Strapi.
+  const [strapiLocations, navItems] = await Promise.all([
     safe(getAllStrapiLocations(), []),
-    safe(getPage(location.slug, 'pages', 'tickets-and-offers')),
-    safe(getAllTickets(location.slug), []),
-    safe(getAllOffers(location.slug), []),
     safe(getNavItems(location.slug), []),
   ]);
-
-  const pageHero = ticketsPage ? extractPageHero(ticketsPage) : null;
-  const helpStrip = ticketsPage ? extractHelpStrip(ticketsPage) : null;
-  const tickets = strapiTickets ? extractTickets(strapiTickets) : [];
-  const offers = strapiOffers ? extractOffers(strapiOffers) : [];
-
-  const showHero = Boolean(pageHero?.heading);
-  const showTickets = hasItems(tickets);
-  const showOffers = hasItems(offers);
-  const showHelpStrip = hasContent(helpStrip);
-
-  // Split heading so the last word is italicised
-  const headingWords = pageHero?.heading?.trim().split(/\s+/) ?? [];
-  const headingLead = headingWords.slice(0, -1).join(' ');
-  const headingLast = headingWords.slice(-1)[0];
 
   return (
     <>
       <Navbar location={location} locations={strapiLocations} navItems={navItems} />
 
-      {showHero && (
-        <PageHero
-          eyebrow={pageHero.eyebrow}
-          title={
-            <>
-              {headingLead && <>{headingLead}{' '}</>}
-              <em>{headingLast}</em>
-            </>
-          }
-          subtitle={pageHero.subtitle}
-          breadcrumbs={[
-            { label: 'Home', href: `/${location.slug}` },
-            { label: 'Tickets & Offers' },
-          ]}
-          primaryCta={pageHero.primaryCta?.label ? pageHero.primaryCta : undefined}
-          secondaryCta={
-            pageHero.secondaryCta?.label
-              ? pageHero.secondaryCta
-              : undefined
-          }
-          bgImage={pageHero.bgImage}
-          mobileImage={pageHero.mobileImage}
-        />
+      {/* Image only: with no title/CTAs PageHero renders the banner at its own proportions.
+          No image yet → blank band of the same height, so the floating navbar doesn't cover the content. */}
+      {TICKETS_HERO.bgImage ? (
+        <PageHero bgImage={TICKETS_HERO.bgImage} mobileImage={TICKETS_HERO.mobileImage} fill="#ffffff" />
+      ) : (
+        <div aria-hidden="true" className="h-[120px] md:h-[160px] bg-surface-alt" />
       )}
 
-      {showTickets && <TicketsGrid locationSlug={location.slug} data={tickets} />}
-      {showOffers && <OffersGrid locationSlug={location.slug} data={offers} />}
-      {showHelpStrip && <HelpStrip locationSlug={location.slug} data={helpStrip} />}
+      <TicketsGrid
+        locationSlug={location.slug}
+        breadcrumbs={[
+          { label: 'Home', href: `/${location.slug}` },
+          { label: 'Tickets & Offers' },
+        ]}
+      />
+      <OffersGrid locationSlug={location.slug} />
+      <BottomStrip locationSlug={location.slug} />
 
       <Footer location={location} navItems={navItems} locations={strapiLocations} />
       <MobBook location={location} />
