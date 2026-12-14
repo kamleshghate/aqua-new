@@ -5,7 +5,7 @@ const nextConfig = {
         domains: ['res.cloudinary.com'],
         remotePatterns: [
             {
-                protocol: 'http', // switch to https in production
+                protocol: 'http', // switch to https in production-----------------------------ABCD
                 hostname: 'localhost',
                 port: '1337',
                 pathname: '/uploads/**',
