@@ -1,0 +1,88 @@
+name: Deploy UAT
+
+on:
+  push:
+    branches: [uat]   # exact branch name, case-sensitive
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-uat
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: uat
+    timeout-minutes: 20
+
+    steps:
+      - name: Setup SSH
+        env:
+          BASTION_SSH_KEY: ${{ secrets.BASTION_SSH_KEY }}
+          UAT_SSH_KEY: ${{ secrets.UAT_SSH_KEY }}
+          BASTION_KNOWN_HOSTS: ${{ secrets.BASTION_KNOWN_HOSTS }}
+          UAT_KNOWN_HOSTS: ${{ secrets.UAT_KNOWN_HOSTS }}
+          BASTION_HOST: ${{ vars.BASTION_HOST }}
+          BASTION_USER: ${{ vars.BASTION_USER }}
+          BASTION_PORT: ${{ vars.BASTION_PORT }}
+          UAT_HOST: ${{ vars.UAT_HOST }}
+          UAT_USER: ${{ vars.UAT_USER }}
+          UAT_PORT: ${{ vars.UAT_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          umask 077
+          printf '%s\n' "$BASTION_SSH_KEY" | tr -d '\r' > ~/.ssh/bastion_key
+          printf '%s\n' "$UAT_SSH_KEY" | tr -d '\r' > ~/.ssh/uat_key
+          printf '%s\n%s\n' "$BASTION_KNOWN_HOSTS" "$UAT_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host bastion
+            HostName $BASTION_HOST
+            User $BASTION_USER
+            Port $BASTION_PORT
+            IdentityFile ~/.ssh/bastion_key
+
+          Host uat
+            HostName $UAT_HOST
+            User $UAT_USER
+            Port $UAT_PORT
+            IdentityFile ~/.ssh/uat_key
+            ProxyJump bastion
+
+          Host *
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 20
+            ServerAliveInterval 30
+          EOF
+
+      - name: Deploy
+        env:
+          APP_DIR: ${{ vars.APP_DIR }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          [ "$BRANCH" = "UAT" ] || { echo "Only the UAT branch can be deployed"; exit 1; }
+          ssh uat "sudo -H bash -s -- '$APP_DIR' '$BRANCH'" <<'EOF'
+          {
+            export NVM_DIR="$HOME/.nvm"
+            . "$NVM_DIR/nvm.sh"
+            set -eo pipefail
+            export GIT_TERMINAL_PROMPT=0
+
+            cd "$1"
+            git config --global --get-all safe.directory | grep -qxF "$1" || git config --global --add safe.directory "$1"
+
+            git fetch origin "$2"
+            git checkout "$2"
+            git merge --ff-only "origin/$2"
+
+            if [ -f package-lock.json ]; then npm ci; else npm install; fi
+            npm run build
+
+            pm2 restart nextjs --update-env
+            curl -fsS --retry 10 --retry-delay 3 --retry-connrefused -o /dev/null http://localhost:3000
+            echo "Deployed $(git rev-parse --short HEAD)"
+            exit 0
+          }
+          EOF
