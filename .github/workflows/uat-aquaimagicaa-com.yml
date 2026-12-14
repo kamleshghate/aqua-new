@@ -62,7 +62,7 @@ jobs:
           APP_DIR: ${{ vars.APP_DIR }}
           BRANCH: ${{ github.ref_name }}
         run: |
-          [ "$BRANCH" = "UAT" ] || { echo "Only the UAT branch can be deployed"; exit 1; }
+          [ "$BRANCH" = "uat" ] || { echo "Only the UAT branch can be deployed"; exit 1; }
           ssh uat "sudo -H bash -s -- '$APP_DIR' '$BRANCH'" <<'EOF'
           {
             export NVM_DIR="$HOME/.nvm"
