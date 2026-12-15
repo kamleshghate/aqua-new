@@ -27,7 +27,7 @@ export function BottomStrip({ locationSlug, data }) {
                                 <span className="block text-[16px] font-semibold text-ink">{item.title}</span>
                                 <span className="mt-0.5 inline-flex items-center gap-1.5 text-[13px] text-ink-2 group-hover:text-brand-700">
                                     {item.label}
-                                    <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+                                    {/* <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span> */}
                                 </span>
                             </Tag>
                         );

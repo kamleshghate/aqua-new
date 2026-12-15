@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    basePath: '/aquaimagicaa',
     reactStrictMode: true,
+    
     images: {
         domains: ['res.cloudinary.com'],
         remotePatterns: [
