@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Reveal } from '@/components/Reveal';
 import { OfferIcon } from '@/components/offer/OfferIcons';
 import { formatINR } from '@/lib/data/ticketsPage';
-import { savePercent } from '@/lib/data/offerDetails';
+import { savePercent } from '@/lib/data/OfferDetails';
 
 const CARD_STYLES = {
     blue: {

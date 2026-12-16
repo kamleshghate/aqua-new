@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { getLocation } from '@/lib/locations';
 import { getAllStrapiLocations } from '@/lib/strapi/getLocations';
 import { getNavItems } from '@/lib/strapi/getNav';
-import { getOfferDetail } from '@/lib/data/offerDetails';
+import { getOfferDetail } from '@/lib/data/OfferDetails';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { MobBook } from '@/components/MobBook';
