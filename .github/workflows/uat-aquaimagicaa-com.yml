@@ -1,8 +1,9 @@
+
 name: Deploy UAT
 
 on:
   push:
-    branches: [uat]   # exact branch name, case-sensitive
+    branches: [uat]
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +16,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: uat
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Setup SSH
@@ -30,12 +31,28 @@ jobs:
           UAT_HOST: ${{ vars.UAT_HOST }}
           UAT_USER: ${{ vars.UAT_USER }}
           UAT_PORT: ${{ vars.UAT_PORT }}
+
         run: |
+          set -euo pipefail
+
+          : "${BASTION_SSH_KEY:?Missing BASTION_SSH_KEY}"
+          : "${UAT_SSH_KEY:?Missing UAT_SSH_KEY}"
+          : "${BASTION_KNOWN_HOSTS:?Missing BASTION_KNOWN_HOSTS}"
+          : "${UAT_KNOWN_HOSTS:?Missing UAT_KNOWN_HOSTS}"
+          : "${BASTION_HOST:?Missing BASTION_HOST}"
+          : "${UAT_HOST:?Missing UAT_HOST}"
+
           install -m 700 -d ~/.ssh
           umask 077
+
           printf '%s\n' "$BASTION_SSH_KEY" | tr -d '\r' > ~/.ssh/bastion_key
           printf '%s\n' "$UAT_SSH_KEY" | tr -d '\r' > ~/.ssh/uat_key
-          printf '%s\n%s\n' "$BASTION_KNOWN_HOSTS" "$UAT_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/bastion_key ~/.ssh/uat_key
+
+          printf '%s\n%s\n' "$BASTION_KNOWN_HOSTS" "$UAT_KNOWN_HOSTS" \
+            | tr -d '\r' > ~/.ssh/known_hosts
+
           cat > ~/.ssh/config <<EOF
           Host bastion
             HostName $BASTION_HOST
@@ -57,33 +74,118 @@ jobs:
             ServerAliveInterval 30
           EOF
 
-      - name: Deploy
+          chmod 600 ~/.ssh/config ~/.ssh/known_hosts
+
+          echo "Testing UAT SSH connection..."
+          ssh -o BatchMode=yes uat "echo 'UAT SSH connection successful'"
+
+      - name: Deploy UAT
         env:
           APP_DIR: ${{ vars.APP_DIR }}
           BRANCH: ${{ github.ref_name }}
+
         run: |
-          [ "$BRANCH" = "uat" ] || { echo "Only the UAT branch can be deployed"; exit 1; }
-          ssh uat "sudo -H bash -s -- '$APP_DIR' '$BRANCH'" <<'EOF'
-          {
-            export NVM_DIR="$HOME/.nvm"
-            . "$NVM_DIR/nvm.sh"
-            set -eo pipefail
-            export GIT_TERMINAL_PROMPT=0
+          set -euo pipefail
 
-            cd "$1"
-            git config --global --get-all safe.directory | grep -qxF "$1" || git config --global --add safe.directory "$1"
+          : "${APP_DIR:?Missing APP_DIR}"
 
-            git fetch origin "$2"
-            mkdir -p /root/deploy-backups
-            git diff HEAD --binary > "/root/deploy-backups/$(date +%F_%H%M%S).patch"
-            git checkout -f -B "$2" "origin/$2"
-
-            npm install --no-save
-            npm run build
-
-            pm2 restart nextjs --update-env
-            curl -fsS --retry 10 --retry-delay 3 --retry-connrefused -o /dev/null http://localhost:3000
-            echo "Deployed $(git rev-parse --short HEAD)"
-            exit 0
+          [ "$BRANCH" = "uat" ] || {
+            echo "Only the UAT branch can be deployed"
+            exit 1
           }
+
+          ssh uat "sudo -H bash -s -- '$APP_DIR' '$BRANCH'" <<'EOF'
+          set -Eeuo pipefail
+
+          export HOME=/root
+          export NVM_DIR=/root/.nvm
+
+          source "$NVM_DIR/nvm.sh"
+          nvm use 26.13.0
+
+          APP_DIR="$1"
+          BRANCH="$2"
+          HEALTH_PATH="/aquaimagicaa"
+
+          export GIT_TERMINAL_PROMPT=0
+
+          echo "Application directory: $APP_DIR"
+          echo "Deployment branch: $BRANCH"
+          echo "Node version: $(node -v)"
+          echo "npm version: $(npm -v)"
+
+          cd "$APP_DIR"
+
+          [ -d .git ] || {
+            echo "ERROR: Git repository not found"
+            exit 1
+          }
+
+          git config --global --add safe.directory "$APP_DIR" || true
+
+          echo "Checking available disk space..."
+          df -h /
+
+          echo "Saving previous commit and tracked changes..."
+          mkdir -p /root/deploy-backups
+
+          git rev-parse HEAD > /root/deploy-backups/uat_prev_commit
+
+          git diff HEAD --binary \
+            > "/root/deploy-backups/uat_$(date +%F_%H%M%S).patch"
+
+          echo "Fetching latest UAT branch..."
+          git fetch origin "$BRANCH"
+
+          git checkout -f -B "$BRANCH" "origin/$BRANCH"
+
+          echo "Installing dependencies..."
+          npm install --no-save --no-audit --no-fund
+
+          echo "Building Next.js application..."
+          npm run build
+
+          echo "Checking PM2 process..."
+          command -v pm2
+
+          pm2 describe nextjs >/dev/null || {
+            echo "ERROR: PM2 process nextjs not found"
+            pm2 status
+            exit 1
+          }
+
+          echo "Restarting Next.js..."
+          pm2 restart nextjs --update-env
+
+          echo "Waiting for Next.js application..."
+
+          HEALTHY=0
+
+          for attempt in {1..15}; do
+            if curl -fsS -o /dev/null \
+              "http://localhost:3000${HEALTH_PATH}"; then
+
+              echo "Health check successful: ${HEALTH_PATH}"
+              HEALTHY=1
+              break
+            fi
+
+            echo "Attempt $attempt/15: Application not ready yet"
+            sleep 2
+          done
+
+          if [ "$HEALTHY" -ne 1 ]; then
+            echo "ERROR: UAT health check failed"
+            echo "Expected URL: http://localhost:3000${HEALTH_PATH}"
+
+            pm2 status
+            pm2 logs nextjs --lines 50 --nostream
+
+            echo "Previous commit: $(cat /root/deploy-backups/uat_prev_commit)"
+            exit 1
+          fi
+
+          echo "UAT deployment completed successfully."
+          echo "Deployed commit: $(git rev-parse --short HEAD)"
+
           EOF
