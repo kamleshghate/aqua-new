@@ -1,0 +1,101 @@
+name: Deploy PROD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: prod   # add Required reviewers on this environment
+    timeout-minutes: 25
+
+    steps:
+      - name: Setup SSH
+        env:
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          BASTION_KNOWN_HOSTS: ${{ secrets.BASTION_KNOWN_HOSTS }}
+          PROD_KNOWN_HOSTS: ${{ secrets.PROD_KNOWN_HOSTS }}
+          BASTION_HOST: ${{ vars.BASTION_HOST }}
+          BASTION_USER: ${{ vars.BASTION_USER }}
+          BASTION_PORT: ${{ vars.BASTION_PORT }}
+          PROD_HOST: ${{ vars.PROD_HOST }}
+          PROD_USER: ${{ vars.PROD_USER }}
+          PROD_PORT: ${{ vars.PROD_PORT }}
+        run: |
+          install -m 700 -d ~/.ssh
+          umask 077
+          printf '%s\n' "$PROD_SSH_KEY" | tr -d '\r' > ~/.ssh/prod_key
+          printf '%s\n%s\n' "$BASTION_KNOWN_HOSTS" "$PROD_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host bastion
+            HostName $BASTION_HOST
+            User $BASTION_USER
+            Port $BASTION_PORT
+            IdentityFile ~/.ssh/prod_key
+
+          Host prod
+            HostName $PROD_HOST
+            User $PROD_USER
+            Port $PROD_PORT
+            IdentityFile ~/.ssh/prod_key
+            ProxyJump bastion
+
+          Host *
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 20
+            ServerAliveInterval 30
+          EOF
+
+      - name: Deploy
+        env:
+          APP_DIR: ${{ vars.PROD_APP_DIR }}
+          BRANCH: ${{ github.ref_name }}
+          HEALTH_PATH: ${{ vars.PROD_HEALTH_PATH || '/' }}
+        run: |
+          [ "$BRANCH" = "main" ] || { echo "Only the main branch can be deployed to prod"; exit 1; }
+          ssh prod "sudo -H bash -s -- '$APP_DIR' '$BRANCH' '$HEALTH_PATH'" <<'EOF'
+          {
+            export NVM_DIR="$HOME/.nvm"
+            . "$NVM_DIR/nvm.sh"
+            set -eo pipefail
+            export GIT_TERMINAL_PROMPT=0
+
+            APP_DIR="$1"; BRANCH="$2"; HEALTH_PATH="$3"
+            cd "$APP_DIR"
+            [ -d .git ] || { echo "No .git folder in $APP_DIR"; exit 1; }
+            git config --global --get-all safe.directory | grep -qxF "$APP_DIR" || git config --global --add safe.directory "$APP_DIR"
+
+            avail=$(df --output=avail -m / | tail -1 | tr -d ' ')
+            echo "Free disk: ${avail} MB"
+            [ "$avail" -ge 800 ] || { echo "Not enough free disk to build safely"; exit 1; }
+
+            mkdir -p /root/deploy-backups
+            git rev-parse HEAD > /root/deploy-backups/prev_commit
+            git diff HEAD --binary > "/root/deploy-backups/$(date +%F_%H%M%S).patch"
+
+            git fetch origin "$BRANCH"
+            git checkout -f -B "$BRANCH" "origin/$BRANCH"
+            echo "Previous commit: $(cut -c1-7 /root/deploy-backups/prev_commit), now: $(git rev-parse --short HEAD)"
+
+            npm install --no-save --no-audit --no-fund
+            npm run build
+
+            pm2 restart nextjs --update-env
+            if ! curl -fsS --retry 10 --retry-delay 3 --retry-connrefused -o /dev/null "http://localhost:3000${HEALTH_PATH}"; then
+              echo "Health check failed. Previous commit: $(cat /root/deploy-backups/prev_commit)"
+              echo "Rollback on the server: git checkout -f <that commit> && npm run build && pm2 restart nextjs"
+              exit 1
+            fi
+            echo "Deployed $(git rev-parse --short HEAD)"
+            exit 0
+          }
+          EOF
