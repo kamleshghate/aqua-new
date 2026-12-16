@@ -1,8 +1,10 @@
+
 name: Deploy PROD
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -14,8 +16,8 @@ permissions: {}
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: prod   # add Required reviewers on this environment
-    timeout-minutes: 25
+    environment: prod
+    timeout-minutes: 30
 
     steps:
       - name: Setup SSH
@@ -29,11 +31,19 @@ jobs:
           PROD_HOST: ${{ vars.PROD_HOST }}
           PROD_USER: ${{ vars.PROD_USER }}
           PROD_PORT: ${{ vars.PROD_PORT }}
+
         run: |
+          set -euo pipefail
+
           install -m 700 -d ~/.ssh
           umask 077
+
           printf '%s\n' "$PROD_SSH_KEY" | tr -d '\r' > ~/.ssh/prod_key
-          printf '%s\n%s\n' "$BASTION_KNOWN_HOSTS" "$PROD_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/prod_key
+
+          printf '%s\n%s\n' "$BASTION_KNOWN_HOSTS" "$PROD_KNOWN_HOSTS" \
+            | tr -d '\r' > ~/.ssh/known_hosts
+
           cat > ~/.ssh/config <<EOF
           Host bastion
             HostName $BASTION_HOST
@@ -55,47 +65,92 @@ jobs:
             ServerAliveInterval 30
           EOF
 
-      - name: Deploy
+          chmod 600 ~/.ssh/config ~/.ssh/known_hosts
+
+          ssh prod "echo 'PROD SSH connection successful'"
+
+      - name: Deploy PROD
         env:
           APP_DIR: ${{ vars.PROD_APP_DIR }}
-          BRANCH: ${{ github.ref_name }}
           HEALTH_PATH: ${{ vars.PROD_HEALTH_PATH || '/' }}
+
         run: |
-          [ "$BRANCH" = "main" ] || { echo "Only the main branch can be deployed to prod"; exit 1; }
-          ssh prod "sudo -H bash -s -- '$APP_DIR' '$BRANCH' '$HEALTH_PATH'" <<'EOF'
-          {
-            export NVM_DIR="$HOME/.nvm"
-            . "$NVM_DIR/nvm.sh"
-            set -eo pipefail
-            export GIT_TERMINAL_PROMPT=0
+          set -euo pipefail
 
-            APP_DIR="$1"; BRANCH="$2"; HEALTH_PATH="$3"
-            cd "$APP_DIR"
-            [ -d .git ] || { echo "No .git folder in $APP_DIR"; exit 1; }
-            git config --global --get-all safe.directory | grep -qxF "$APP_DIR" || git config --global --add safe.directory "$APP_DIR"
+          ssh prod "sudo -H bash -s -- '$APP_DIR' '$HEALTH_PATH'" <<'EOF'
+          set -Eeuo pipefail
 
-            avail=$(df --output=avail -m / | tail -1 | tr -d ' ')
-            echo "Free disk: ${avail} MB"
-            [ "$avail" -ge 800 ] || { echo "Not enough free disk to build safely"; exit 1; }
+          export HOME=/root
+          export NVM_DIR=/root/.nvm
+          source "$NVM_DIR/nvm.sh"
+          nvm use 24.22.1
 
-            mkdir -p /root/deploy-backups
-            git rev-parse HEAD > /root/deploy-backups/prev_commit
-            git diff HEAD --binary > "/root/deploy-backups/$(date +%F_%H%M%S).patch"
+          APP_DIR="$1"
+          HEALTH_PATH="$2"
 
-            git fetch origin "$BRANCH"
-            git checkout -f -B "$BRANCH" "origin/$BRANCH"
-            echo "Previous commit: $(cut -c1-7 /root/deploy-backups/prev_commit), now: $(git rev-parse --short HEAD)"
+          export GIT_TERMINAL_PROMPT=0
 
-            npm install --no-save --no-audit --no-fund
-            npm run build
+          cd "$APP_DIR"
 
-            pm2 restart nextjs --update-env
-            if ! curl -fsS --retry 10 --retry-delay 3 --retry-connrefused -o /dev/null "http://localhost:3000${HEALTH_PATH}"; then
-              echo "Health check failed. Previous commit: $(cat /root/deploy-backups/prev_commit)"
-              echo "Rollback on the server: git checkout -f <that commit> && npm run build && pm2 restart nextjs"
-              exit 1
-            fi
-            echo "Deployed $(git rev-parse --short HEAD)"
-            exit 0
+          [ -d .git ] || {
+            echo "ERROR: Git repository not found"
+            exit 1
           }
+
+          git config --global --add safe.directory "$APP_DIR" || true
+
+          echo "Checking available disk space..."
+          avail=$(df --output=avail -m / | tail -1 | tr -d ' ')
+          echo "Available disk: ${avail} MB"
+
+          [ "$avail" -ge 800 ] || {
+            echo "ERROR: Insufficient disk space. Deployment stopped."
+            exit 1
+          }
+
+          echo "Checking PM2..."
+          command -v pm2
+          pm2 describe nextjs >/dev/null || {
+            echo "ERROR: PM2 process nextjs not found"
+            exit 1
+          }
+
+          echo "Saving previous commit..."
+          mkdir -p /root/deploy-backups
+          git rev-parse HEAD > /root/deploy-backups/prev_commit
+
+          git diff HEAD --binary \
+            > "/root/deploy-backups/$(date +%F_%H%M%S).patch"
+
+          echo "Fetching latest main branch..."
+          git fetch origin main
+
+          git checkout -f -B main origin/main
+
+          echo "Installing dependencies..."
+          npm install --no-save --no-audit --no-fund
+
+          echo "Building application..."
+          npm run build
+
+          echo "Restarting PM2..."
+          pm2 restart nextjs --update-env
+
+          echo "Checking application health..."
+          if ! curl -fsS \
+            --retry 10 \
+            --retry-delay 3 \
+            --retry-connrefused \
+            -o /dev/null \
+            "http://localhost:3000${HEALTH_PATH}"; then
+
+            echo "ERROR: Health check failed."
+            echo "Previous commit: $(cat /root/deploy-backups/prev_commit)"
+            echo "Manual rollback requires restoring the previous commit, rebuilding and restarting PM2."
+            exit 1
+          fi
+
+          echo "SUCCESS: PROD deployment completed."
+          echo "Deployed commit: $(git rev-parse --short HEAD)"
+
           EOF
