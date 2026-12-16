@@ -106,7 +106,7 @@ export function FeaturedRides({ locationSlug, data }) {
             {rides.map((ride) => (
               <Link
                 key={ride.name}
-                href={`/${locationSlug}/rides/${ride.slug}`}
+                href={`/${locationSlug}/water-park/rides-and-attractions/${ride.slug}`}
                 className="rides-carousel-card text-inherit hover:text-inherit"
               >
                 <div className="ride-art relative overflow-hidden bg-gradient-to-br from-brand-900 to-brand-600">

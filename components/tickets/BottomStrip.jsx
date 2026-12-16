@@ -1,37 +1,27 @@
-import Link from 'next/link';
 import { Reveal } from '@/components/Reveal';
-import { KNOW_BEFORE } from '@/lib/data/ticketsPage';
+import { HELP_SECTION } from '@/lib/data/ticketsPage';
 
-// "Know before you go" quick-link tiles.
-export function BottomStrip({ locationSlug, data }) {
-    const heading = data?.heading || KNOW_BEFORE.heading;
-    const items = data?.items?.length ? data.items : KNOW_BEFORE.items;
+// "Everything you need to know" cards.
+export function BottomStrip({ data }) {
+    const heading = data?.heading || HELP_SECTION.heading;
+    const items = data?.items?.length ? data.items : HELP_SECTION.items;
 
     return (
-        <section className="bg-white py-8 md:py-10">
+        <section className="section-shell bg-brand-50" style={{ paddingTop: 40, paddingBottom: 60 }}>
             <div className="container-x">
-                <Reveal>
-                    <h2 className="text-[22px] md:text-[24px] font-bold tracking-tight text-ink mb-4">{heading}</h2>
+                <Reveal className="section-head">
+                    <div>
+                        <h2 className="h1">{heading}</h2>
+                    </div>
                 </Reveal>
-                <Reveal className="grid grid-cols-4 gap-4 max-[1024px]:grid-cols-2 max-[480px]:grid-cols-1">
-                    {items.map((item) => {
-                        const href = item.href || `/${locationSlug}/${item.path}`;
-                        const isPlain = href.startsWith('tel:') || href.startsWith('mailto:') || href.startsWith('http');
-                        const Tag = isPlain ? 'a' : Link;
-                        return (
-                            <Tag
-                                key={item.title}
-                                href={href}
-                                className="group block rounded-rs bg-brand-50 px-4 py-3.5 transition-colors hover:bg-brand-200/60"
-                            >
-                                <span className="block text-[16px] font-semibold text-ink">{item.title}</span>
-                                <span className="mt-0.5 inline-flex items-center gap-1.5 text-[13px] text-ink-2 group-hover:text-brand-700">
-                                    {item.label}
-                                    {/* <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span> */}
-                                </span>
-                            </Tag>
-                        );
-                    })}
+                <Reveal className="grid grid-cols-4 gap-5 max-[1180px]:grid-cols-2 max-[720px]:grid-cols-1">
+                    {items.map((h) => (
+                        <div key={h.title} className="help-card-sm">
+                            <div className="help-icon">{h.icon}</div>
+                            <h4 className="text-base font-semibold mb-1.5">{h.title}</h4>
+                            <p className="text-[13px] text-ink-2 leading-relaxed m-0">{h.desc}</p>
+                        </div>
+                    ))}
                 </Reveal>
             </div>
         </section>
