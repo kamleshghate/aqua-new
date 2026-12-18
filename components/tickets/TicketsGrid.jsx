@@ -44,7 +44,14 @@ export function TicketsGrid({ locationSlug, data, section, breadcrumbs = [] }) {
         <Reveal className="grid grid-cols-2 lg:grid-cols-4 rounded-rm border border-line bg-white shadow-s1 overflow-hidden">
           {tickets.map((t, i) => (
             <div key={t.slug || t.name} className={`border-line px-4 py-4 md:px-5 md:py-5 ${cellBorder(i)}`}>
-              <h3 className="text-[15px] md:text-base font-semibold text-ink mb-1">{t.name}</h3>
+              <div className="flex items-start justify-between gap-2 mb-1">
+                <h3 className="text-[15px] md:text-base font-semibold text-ink m-0">{t.name}</h3>
+                {t.badge && (
+                  <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-700 px-2.5 py-0.5 text-[11px] md:text-[12px] font-semibold text-white leading-snug">
+                    {t.badge}
+                  </span>
+                )}
+              </div>
               <div className="flex items-baseline gap-3 md:gap-8 flex-wrap mb-1.5">
                 <span className="text-[24px] md:text-[30px] font-bold text-ink leading-none tracking-tight">
                   {formatINR(t.price)}*
