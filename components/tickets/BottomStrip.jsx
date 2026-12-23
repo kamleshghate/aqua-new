@@ -1,5 +1,4 @@
 import { Reveal } from '@/components/Reveal';
-import { HELP_SECTION } from '@/lib/data/ticketsPage';
 
 // Small line icons (inline SVG, inherit text colour) used in front of each detail line.
 const svgProps = {
@@ -71,8 +70,8 @@ function DetailLine({ icon, text, href }) {
 
 // "Everything you need to know" cards.
 export function BottomStrip({ data }) {
-    const heading = data?.heading || HELP_SECTION.heading;
-    const items = data?.items?.length ? data.items : HELP_SECTION.items;
+    if (!data?.items?.length) return null;
+    const { heading, items } = data;
 
     return (
         <section className="section-shell bg-brand-50" style={{ paddingTop: 40, paddingBottom: 60 }}>

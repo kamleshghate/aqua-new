@@ -1,11 +1,9 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Reveal } from '@/components/Reveal';
-import { OFFER_CARDS, OFFERS_SECTION } from '@/lib/data/ticketsPage';
 
-export function OffersGrid({ locationSlug, data, section }) {
-  const offers = data?.length ? data : OFFER_CARDS;
-  const s = { ...OFFERS_SECTION, ...(section || {}) };
+export function OffersGrid({ locationSlug, data: offers, section: s }) {
+  if (!offers?.length) return null;
 
   return (
     <section id="offers" className="bg-brand-50 py-8 md:py-10 scroll-mt-28">

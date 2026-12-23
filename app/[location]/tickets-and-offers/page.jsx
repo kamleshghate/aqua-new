@@ -9,7 +9,7 @@ import { MobBook } from '@/components/MobBook';
 import { TicketsGrid } from '@/components/tickets/TicketsGrid';
 import { OffersGrid } from '@/components/tickets/OffersGrid';
 import { BottomStrip } from '@/components/tickets/BottomStrip';
-import { TICKETS_HERO } from '@/lib/data/ticketsPage';
+import { getTicketsPage } from '@/lib/data/ticketsPage';
 
 const safe = (promise, fallback = null) => promise.catch(() => fallback);
 
@@ -25,7 +25,10 @@ export default async function TicketsPage({ params }) {
   const location = getLocation(params.location);
   if (!location) notFound();
 
-  // Ticket, offer and help content is static for now (lib/data/ticketsPage.js).
+  const content = getTicketsPage(location.slug);
+  if (!content) notFound();
+
+  // Ticket, offer and help content is static for now, one block per location (lib/data/ticketsPage.js).
   // Only the shared navbar/footer data comes from Strapi.
   const [strapiLocations, navItems] = await Promise.all([
     safe(getAllStrapiLocations(), []),
@@ -38,21 +41,23 @@ export default async function TicketsPage({ params }) {
 
       {/* Image only: with no title/CTAs PageHero renders the banner at its own proportions.
           No image yet → blank band of the same height, so the floating navbar doesn't cover the content. */}
-      {TICKETS_HERO.bgImage ? (
-        <PageHero bgImage={TICKETS_HERO.bgImage} mobileImage={TICKETS_HERO.mobileImage} fill="#ffffff" />
+      {content.hero.bgImage ? (
+        <PageHero bgImage={content.hero.bgImage} mobileImage={content.hero.mobileImage} fill="#ffffff" />
       ) : (
         <div aria-hidden="true" className="h-[120px] md:h-[160px] bg-surface-alt" />
       )}
 
       <TicketsGrid
         locationSlug={location.slug}
+        data={content.tickets}
+        section={content.ticketsSection}
         breadcrumbs={[
           { label: 'Home', href: `/${location.slug}` },
           { label: 'Tickets & Offers' },
         ]}
       />
-      <OffersGrid locationSlug={location.slug} />
-      <BottomStrip locationSlug={location.slug} />
+      <OffersGrid locationSlug={location.slug} data={content.offers} section={content.offersSection} />
+      <BottomStrip data={content.help} />
 
       <Footer location={location} navItems={navItems} locations={strapiLocations} />
       <MobBook location={location} />

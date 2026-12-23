@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Reveal } from '@/components/Reveal';
-import { TICKET_TYPES, TICKETS_SECTION, formatINR } from '@/lib/data/ticketsPage';
+import { formatINR } from '@/lib/data/ticketsPage';
 
 // Cell borders: 2 columns below lg (divider between columns + between rows), 4 in a row on lg.
 const cellBorder = (i) =>
@@ -10,9 +10,8 @@ const cellBorder = (i) =>
     i > 0 ? 'lg:border-l' : '',
   ].join(' ');
 
-export function TicketsGrid({ locationSlug, data, section, breadcrumbs = [] }) {
-  const tickets = data?.length ? data : TICKET_TYPES;
-  const s = { ...TICKETS_SECTION, ...(section || {}) };
+export function TicketsGrid({ locationSlug, data: tickets, section: s, breadcrumbs = [] }) {
+  if (!tickets?.length) return null;
 
   return (
     <section id="tickets" className="bg-white pt-6 pb-10 md:pb-12 scroll-mt-28">
